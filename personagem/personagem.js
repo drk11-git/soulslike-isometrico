@@ -61,7 +61,7 @@ window.createPlayer = function ({ ctx, keys, insideRoom, spawn, controllerMoveme
 
   function getHitbox() {
     const { sheet, source } = currentSpriteFrame();
-    const padding = 2;
+    const padding = 1;
     return {
       left: player.x - source.pivotX * sheet.scale - padding,
       top: player.y - source.pivotY * sheet.scale - padding,

@@ -36,6 +36,18 @@
       gap: 7px;
       padding-top: 7px;
     }
+    .game-version {
+      position: absolute;
+      z-index: 3;
+      top: 16px;
+      right: 24px;
+      margin: 0;
+      color: #e7d9ca;
+      font: 400 clamp(12px, 1.6vw, 18px)/1.2 "Roman Antique", Georgia, serif;
+      letter-spacing: .06em;
+      text-shadow: 0 2px 6px #000;
+      pointer-events: none;
+    }
     .track { margin-left: calc(var(--ornament-size) - 7px); }
     .fill { height: 100%; transition: width .12s linear; }
     .health-track {
@@ -182,6 +194,7 @@
       body { padding: 0; }
       .game { width: 100vw; border: 0; }
       .status { top: 8px; left: 12px; width: 32%; gap: 4px; }
+      .game-version { top: 8px; right: 12px; }
       .health-track { height: 11px; padding: 1px; }
       .stamina-track { height: 7px; }
       .boss-health { left: 20%; right: 20%; bottom: 72px; }
@@ -194,6 +207,7 @@
 <body>
   <main class="game" aria-label="Protótipo jogável das ruínas">
     <canvas id="scene" aria-label="Sala isométrica. Use WASD ou as setas para mover, Shift para dash e Espaço para atacar."></canvas>
+    <p class="game-version" aria-label="Versão do jogo 0.1.0">v0.1.0</p>
     <div class="status">
       <div class="track health-track" role="progressbar" aria-label="Vida do personagem" aria-valuenow="100"><div class="fill health"></div></div>
       <div class="track stamina-track" role="progressbar" aria-label="Estamina do personagem" aria-valuenow="100"><div class="fill stamina"></div></div>
