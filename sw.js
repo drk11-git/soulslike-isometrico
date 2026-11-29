@@ -1,6 +1,7 @@
 importScripts('./version.js');
 
 const scope = new URL(self.registration.scope);
+const isLocalDevelopment = ['localhost', '127.0.0.1', '[::1]'].includes(self.location.hostname);
 const cachePrefix = `ruinas:${scope.pathname}:v`;
 const cacheName = cachePrefix + GAME_VERSION;
 const indexURL = new URL('index.html', scope);
@@ -10,6 +11,8 @@ const APP_FILES = [
   'version.js',
   'audio/graves-under-the-pale-moon.m4a',
   'audio/empty-throne.m4a',
+  'dragon-studio-deep-sea-monster-roar-329857.mp3',
+  'universfield-sword-blade-slicing-flesh-352708.mp3',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'personagem/atlas.js',
@@ -52,6 +55,10 @@ async function serveByteRange(response, range) {
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
+    if (isLocalDevelopment) {
+      await self.skipWaiting();
+      return;
+    }
     const cache = await caches.open(cacheName);
     await cache.addAll([...appURLs].map(url => new Request(url, { cache: 'reload' })));
   })());
@@ -68,6 +75,7 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   const { request } = event;
+  if (isLocalDevelopment) return;
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);

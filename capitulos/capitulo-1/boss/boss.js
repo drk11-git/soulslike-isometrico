@@ -9,7 +9,10 @@ window.createBoss = function ({ ctx, player, insideRoom, damagePlayer, attackCon
   };
   const INITIAL_WAIT_DURATION = 2;
   const ATTACK_DISTANCE = 140;
+  const ENEMY_HITBOX_HALF_WIDTH = 50;
   const CHASE_SPEED = playerSpeed * 1.4;
+  const ATTACK_MOVEMENT_SPEED = playerSpeed * 0.25;
+  const POST_ATTACK_SLOW_DURATION = 0.15;
   const AURA_GROWTH_DURATION = 1.2;
   const AURA_FADE_DURATION = 2;
   const AURA_DURATION = AURA_GROWTH_DURATION + AURA_FADE_DURATION;
@@ -18,7 +21,7 @@ window.createBoss = function ({ ctx, player, insideRoom, damagePlayer, attackCon
   const AURA_PEAK_RADIUS = Math.max(AURA_MAX_RADIUS, 375 * 1.28 / 2);
   const AURA_CENTER_OFFSET = 74;
   const AURA_DAMAGE = 35;
-  const RECOVERY_DURATION = 0.75;
+  const RECOVERY_DURATION = 1.25;
   const PLAYER_HIT_DAMAGE = 24;
   let lastAttackHit = 0;
 
@@ -30,11 +33,32 @@ window.createBoss = function ({ ctx, player, insideRoom, damagePlayer, attackCon
   function getEnemyHitbox() {
     const padding = 1;
     return {
-      left: enemy.x - 56 - padding,
+      left: enemy.x - ENEMY_HITBOX_HALF_WIDTH - padding,
       top: enemy.y - 132 - padding,
-      right: enemy.x + 56 + padding,
+      right: enemy.x + ENEMY_HITBOX_HALF_WIDTH + padding,
       bottom: enemy.y + padding
     };
+  }
+
+  function moveTowardPlayer(dt, speed) {
+    const dx = player.x - enemy.x;
+    const dy = player.y - enemy.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance <= ATTACK_DISTANCE || distance <= 0.001) return distance;
+
+    const step = Math.min(distance - ATTACK_DISTANCE, speed * dt);
+    const nextX = enemy.x + dx / distance * step;
+    const nextY = enemy.y + dy / distance * step;
+    if (insideRoom(nextX, enemy.y)) enemy.x = nextX;
+    if (insideRoom(enemy.x, nextY)) enemy.y = nextY;
+    return Math.hypot(player.x - enemy.x, player.y - enemy.y);
+  }
+
+  function beginAuraAttack() {
+    enemy.state = 'aura';
+    enemy.stateTime = 0;
+    enemy.auraHit = false;
+    enemy.auraRadius = AURA_MIN_RADIUS;
   }
 
   function auraTouchesPlayerHitbox() {
@@ -79,20 +103,9 @@ window.createBoss = function ({ ctx, player, insideRoom, damagePlayer, attackCon
     const distance = Math.hypot(dx, dy);
     if (distance > 0.001) enemy.facing = Math.atan2(dy, dx);
     if (enemy.state === 'chase') {
-      if (distance > ATTACK_DISTANCE) {
-        const step = Math.min(distance - ATTACK_DISTANCE, CHASE_SPEED * dt);
-        const nextX = enemy.x + dx / distance * step;
-        const nextY = enemy.y + dy / distance * step;
-        if (insideRoom(nextX, enemy.y)) enemy.x = nextX;
-        if (insideRoom(enemy.x, nextY)) enemy.y = nextY;
-      }
-      if (Math.hypot(player.x - enemy.x, player.y - enemy.y) <= ATTACK_DISTANCE + 0.001) {
-        enemy.state = 'aura';
-        enemy.stateTime = 0;
-        enemy.auraHit = false;
-        enemy.auraRadius = AURA_MIN_RADIUS;
-      }
+      if (moveTowardPlayer(dt, CHASE_SPEED) <= ATTACK_DISTANCE + 0.001) beginAuraAttack();
     } else if (enemy.state === 'aura') {
+      moveTowardPlayer(dt, ATTACK_MOVEMENT_SPEED);
       const previousTime = enemy.stateTime;
       enemy.stateTime += dt;
       const reachedPeak = previousTime < AURA_GROWTH_DURATION && enemy.stateTime >= AURA_GROWTH_DURATION;
@@ -116,17 +129,17 @@ window.createBoss = function ({ ctx, player, insideRoom, damagePlayer, attackCon
         enemy.auraRadius = 0;
       }
     } else if (enemy.state === 'recovery') {
+      const recoveryTimeBeforeFrame = enemy.stateTime;
       enemy.stateTime += dt;
-      if (distance > ATTACK_DISTANCE) {
-        const step = Math.min(distance - ATTACK_DISTANCE, CHASE_SPEED * dt);
-        const nextX = enemy.x + dx / distance * step;
-        const nextY = enemy.y + dy / distance * step;
-        if (insideRoom(nextX, enemy.y)) enemy.x = nextX;
-        if (insideRoom(enemy.x, nextY)) enemy.y = nextY;
-      }
+      const slowStepDuration = Math.max(0, Math.min(dt, POST_ATTACK_SLOW_DURATION - recoveryTimeBeforeFrame));
+      moveTowardPlayer(slowStepDuration, ATTACK_MOVEMENT_SPEED);
+      moveTowardPlayer(dt - slowStepDuration, CHASE_SPEED);
       if (enemy.stateTime >= RECOVERY_DURATION) {
-        enemy.state = 'chase';
-        enemy.stateTime = 0;
+        if (Math.hypot(player.x - enemy.x, player.y - enemy.y) <= ATTACK_DISTANCE + 0.001) beginAuraAttack();
+        else {
+          enemy.state = 'chase';
+          enemy.stateTime = 0;
+        }
       }
     }
   }

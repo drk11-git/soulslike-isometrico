@@ -192,7 +192,7 @@
       place-items: center;
       overflow: hidden;
       background: radial-gradient(ellipse at center, #11101988, #030307c9 76%);
-      animation: victory-veil 4s 4s ease-in both;
+      animation: victory-veil 8s ease-in-out both;
     }
     .victory-content { display: grid; justify-items: center; gap: clamp(12px, 2.5vw, 22px); padding: 20px; text-align: center; animation: victory-expand 8s ease-out both; }
     .victory-boss-name {
@@ -272,7 +272,12 @@
     .restart-game:hover { background: #2c252f; }
     .restart-game:focus-visible { outline: 2px solid #d4c5bd; outline-offset: 3px; }
     @keyframes message-appear { from { opacity: 0; } to { opacity: 1; } }
-    @keyframes victory-veil { to { opacity: 0; visibility: hidden; } }
+    @keyframes victory-veil {
+      0% { opacity: 0; visibility: visible; animation-timing-function: ease-out; }
+      9.375% { opacity: 1; visibility: visible; }
+      50% { opacity: 1; animation-timing-function: ease-in; }
+      100% { opacity: 0; visibility: hidden; }
+    }
     @keyframes victory-expand {
       0% { opacity: 0; transform: scale(.58); filter: blur(5px); }
       12% { opacity: 1; transform: scale(1); filter: blur(0); }
@@ -290,7 +295,8 @@
       to { transform: translate(4%, -3%) scale(1.08); }
     }
     @media (prefers-reduced-motion: reduce) {
-      .victory-screen:not([hidden]), .victory-content, .death-screen:not([hidden]), .death-screen::before, .death-screen::after, .death-content, .start-smoke::before, .start-smoke::after { animation: none; }
+      .victory-screen:not([hidden]) { animation: none; opacity: 0; visibility: hidden; }
+      .victory-content, .death-screen:not([hidden]), .death-screen::before, .death-screen::after, .death-content, .start-smoke::before, .start-smoke::after { animation: none; }
     }
     @media (max-width: 700px) {
       body { padding: 0; }
@@ -365,6 +371,8 @@
   </main>
   <audio id="game-music" src="audio/graves-under-the-pale-moon.m4a"
     data-death-track="audio/empty-throne.m4a" preload="auto" loop></audio>
+  <audio id="victory-sound" src="dragon-studio-deep-sea-monster-roar-329857.mp3" preload="auto"></audio>
+  <audio id="sword-sound" src="universfield-sword-blade-slicing-flesh-352708.mp3" preload="auto"></audio>
   <script src="version.js"></script>
   <script src="personagem/atlas.js"></script>
   <script src="personagem/personagem.js"></script>
@@ -392,6 +400,8 @@
       const startButton = document.querySelector('#start-game');
       const musicUnlockButton = document.querySelector('#music-unlock');
       const music = document.querySelector('#game-music');
+      const victorySound = document.querySelector('#victory-sound');
+      const swordSound = document.querySelector('#sword-sound');
       const image = new Image();
       image.src = 'capitulos/capitulo-1/mapa/cemetery-arena-map.jpg';
       const keys = new Set();
@@ -405,6 +415,10 @@
       let rightTriggerHeld = false;
       let dashHeld = false;
       let gameStarted = false;
+      let gameWon = false;
+      let victoryMusicFadeStartedAt = null;
+      const VICTORY_MUSIC_FADE_DURATION = 0.75;
+      const VICTORY_MUSIC_TARGET_VOLUME = 0.2;
       const WORLD = { width: 1672, height: 941 };
       const cloudBands = [
         { x: 304, y: 49, width: 350, travel: 350, offset: 42, speed: 5, opacity: .32 },
@@ -571,7 +585,7 @@
       }
 
       function playMusic() {
-        if ((player.health === 0 && deathScreen.hidden) || !music.paused || music.ended) return;
+        if (gameWon || (player.health === 0 && deathScreen.hidden) || !music.paused || music.ended) return;
         music.play().then(() => {
           musicUnlockButton.hidden = true;
         }).catch(error => {
@@ -594,6 +608,47 @@
         music.load();
       }
 
+      function updateVictorySoundFade() {
+        if (victorySound.paused || victorySound.ended || victorySound.currentTime < 4) return;
+        const duration = victorySound.duration;
+        if (!Number.isFinite(duration) || duration <= 4) {
+          victorySound.volume = 0;
+          return;
+        }
+        const progress = Math.min(1, (victorySound.currentTime - 4) / (duration - 4));
+        victorySound.volume = Math.pow(1 - progress, 1.8);
+      }
+
+      function playVictorySound() {
+        victorySound.currentTime = 0;
+        victorySound.volume = 1;
+        victorySound.play().catch(error => {
+          if (error.name !== 'NotAllowedError' && error.name !== 'AbortError') {
+            console.warn('Falha ao tocar o efeito de vitória:', error);
+          }
+        });
+      }
+
+      function playSwordSound() {
+        swordSound.currentTime = 0.1;
+        swordSound.play().catch(error => {
+          if (error.name !== 'NotAllowedError' && error.name !== 'AbortError') {
+            console.warn('Falha ao tocar o efeito de espada:', error);
+          }
+        });
+      }
+
+      victorySound.addEventListener('timeupdate', updateVictorySoundFade);
+      victorySound.addEventListener('ended', () => {
+        victorySound.volume = 0;
+      });
+
+      victoryScreen.addEventListener('animationend', event => {
+        if (event.target !== victoryScreen || event.animationName !== 'victory-veil') return;
+        victoryScreen.hidden = true;
+        gateInstruction.hidden = false;
+      });
+
       function startGame() {
         if (gameStarted) return;
         gameStarted = true;
@@ -612,7 +667,9 @@
       const {
         player, attack, dash, update: updatePlayer, drawPlayer, drawAttackEffect, drawAttackHitbox,
         attackContains, getHitbox: getPlayerHitbox, speed, deathAnimationDuration
-      } = window.createPlayer({ ctx, keys, insideRoom, spawn: playerSpawn, controllerMovement });
+      } = window.createPlayer({
+        ctx, keys, insideRoom, spawn: playerSpawn, controllerMovement, onAttack: playSwordSound
+      });
       let previousStamina = player.stamina;
       let staminaGlow;
       const { enemy, updateEnemy, damageEnemy, drawAura, drawEnemy, getEnemyHitbox, drawAuraHitbox } =
@@ -719,16 +776,31 @@
           const previousPlayerY = player.y;
           updatePlayer(dt);
           updateEnemy(dt);
-          if (enemy.defeated && victoryScreen.hidden) {
+          if (enemy.defeated && !gameWon) {
+            gameWon = true;
+            victoryMusicFadeStartedAt = time;
+            musicUnlockButton.hidden = true;
             victoryScreen.hidden = false;
             bossHealth.hidden = true;
-            gateInstruction.hidden = false;
+            const victorySoundDelay = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0 : 960;
+            window.setTimeout(playVictorySound, victorySoundDelay);
+            if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+              gateInstruction.hidden = false;
+            }
           }
           if (crossedGateLine(previousPlayerX, previousPlayerY, player.x, player.y)) {
             location.reload();
             return;
           }
         } else if (gameStarted) updatePlayer(dt);
+        if (victoryMusicFadeStartedAt !== null) {
+          const elapsed = Math.max(0, time - victoryMusicFadeStartedAt);
+          const progress = Math.min(1, elapsed / VICTORY_MUSIC_FADE_DURATION);
+          music.volume = 1 - progress * (1 - VICTORY_MUSIC_TARGET_VOLUME);
+          if (progress >= 1) {
+            victoryMusicFadeStartedAt = null;
+          }
+        }
         if (gameStarted && player.health === 0 && deathScreen.hidden) {
           music.volume = Math.max(0, 1 - player.deathTime / deathAnimationDuration);
         }

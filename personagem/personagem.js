@@ -1,4 +1,4 @@
-window.createPlayer = function ({ ctx, keys, insideRoom, spawn, controllerMovement = { x: 0, y: 0 } }) {
+window.createPlayer = function ({ ctx, keys, insideRoom, spawn, controllerMovement = { x: 0, y: 0 }, onAttack = () => {} }) {
   const atlas = window.KNIGHT_ATLAS;
   const sprites = {};
   for (const [name, sheet] of Object.entries(atlas.sheets)) {
@@ -35,6 +35,7 @@ window.createPlayer = function ({ ctx, keys, insideRoom, spawn, controllerMoveme
     player.attacking = ATTACK_DURATION;
     player.cooldown = 0.48;
     player.attackId += 1;
+    onAttack();
   }
 
   function dash() {
