@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11112b">
+  <title>Ruínas — Protótipo</title>
+  <style>
+    :root { color-scheme: dark; font-family: Inter, "Segoe UI", sans-serif; background: #101126; color: #f3e8d2; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+    .game { position: relative; width: min(calc(100vw - 40px), calc((100vh - 40px) * 16 / 9)); aspect-ratio: 16 / 9; overflow: hidden; background: #171633; border: 1px solid #414064; box-shadow: 0 24px 80px #05050f99; }
+    canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+    .status, .boss-health { position: absolute; z-index: 1; pointer-events: none; }
+    .status {
+      --ornament-size: clamp(44px, 6vw, 70px);
+      top: 16px;
+      left: 24px;
+      width: min(340px, 48%);
+      display: grid;
+      align-content: center;
+      gap: 7px;
+      padding-top: 7px;
+    }
+    .track { margin-left: calc(var(--ornament-size) - 7px); }
+    .fill { height: 100%; transition: width .12s linear; }
+    .health-track {
+      position: relative;
+      height: 14px;
+      padding: 2px;
+      border: 2px solid #1c1118;
+      border-radius: 2px 3px 3px 2px;
+      background: #290c15;
+      box-shadow: inset 0 0 0 1px #6f3a44, 0 2px #0b0910aa;
+    }
+    .health-track::before {
+      content: '';
+      position: absolute;
+      z-index: 1;
+      top: 50%;
+      left: calc(5px - var(--ornament-size));
+      width: var(--ornament-size);
+      aspect-ratio: 54 / 30;
+      transform: translateY(-50%);
+      background: url('personagem/assets/health-ornament.png') center / 100% 100% no-repeat;
+      image-rendering: pixelated;
+    }
+    .health { background: linear-gradient(#ffc0ab 0 17%, #ff504c 17% 38%, #da1830 38% 72%, #8e0922 72%); width: 100%; }
+    .stamina-track {
+      height: 9px;
+      border: 1px solid #101911;
+      padding: 1px;
+      border-radius: 2px;
+      background: #14271b;
+      outline: 1px solid #596852;
+    }
+    .stamina { background: #59ac64; width: 100%; }
+    .boss-health { left: 15%; right: 15%; bottom: 18px; text-align: center; text-shadow: 0 2px 8px #080817; }
+    .boss-name { margin-bottom: 5px; font-size: 16px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: #e7d9ca; }
+    .boss-track { height: 12px; padding: 2px; background: #100d10dd; border: 1px solid #a99b8c; box-shadow: 0 2px 10px #000b; }
+    .boss-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #67131b, #bd2833, #e45a50); transition: width .16s linear; }
+    .victory-message:not([hidden]) {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      display: grid;
+      place-items: center;
+      margin: 0;
+      color: #fff;
+      font: 600 clamp(24px, 5vw, 60px) Georgia, 'Times New Roman', serif;
+      text-shadow: 0 2px 6px #000, 0 0 24px #000;
+      pointer-events: none;
+      animation: message-appear .65s ease-out both;
+    }
+    .death-screen:not([hidden]) {
+      position: absolute;
+      z-index: 2;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      padding: 16px;
+      isolation: isolate;
+      background: #03030785;
+      animation: death-veil 2.2s ease-out both;
+    }
+    .death-screen::before,
+    .death-screen::after {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: -25% -15%;
+      opacity: .72;
+      pointer-events: none;
+    }
+    .death-screen::before {
+      background:
+        radial-gradient(ellipse at 28% 55%, #000 0 15%, #08070bdd 34%, transparent 65%),
+        radial-gradient(ellipse at 78% 66%, #020104 0 20%, transparent 68%);
+      filter: blur(18px);
+      animation: death-mist-reveal 2.8s ease-out both, death-mist 10s ease-in-out infinite alternate;
+    }
+    .death-screen::after {
+      background:
+        radial-gradient(ellipse at 15% 78%, #48434a82, transparent 46%),
+        radial-gradient(ellipse at 68% 77%, #36313c99, transparent 42%),
+        radial-gradient(ellipse at 90% 30%, #25222b80, transparent 45%);
+      filter: blur(22px);
+      animation: death-mist-reveal 2.8s ease-out both, death-mist 8s ease-in-out infinite alternate-reverse;
+    }
+    .death-content { display: grid; justify-items: center; gap: clamp(14px, 3vw, 30px); text-align: center; animation: message-appear .65s ease-out both; }
+    .death-message {
+      margin: 0;
+      max-width: 22ch;
+      color: #fff;
+      font: 600 clamp(20px, 4.6vw, 56px)/1.12 Georgia, 'Times New Roman', serif;
+      letter-spacing: .025em;
+      text-wrap: balance;
+      filter: drop-shadow(0 3px 14px #000);
+    }
+    @supports (background-clip: text) {
+      .death-message {
+        background:
+          radial-gradient(circle at 2px 3px, #77727a 0 .65px, transparent 1.15px) 0 0 / 7px 9px,
+          radial-gradient(ellipse at 5px 2px, #a19ba1 0 .6px, transparent 1.1px) 0 0 / 11px 7px,
+          linear-gradient(#fff 0 60%, #e2dfe1);
+        background-clip: text;
+        color: transparent;
+      }
+    }
+    .restart-game {
+      padding: .55em 1.5em;
+      border: 1px solid #8e8484;
+      background: #151219e8;
+      color: #fff;
+      font: 600 clamp(12px, 1.7vw, 16px) Georgia, 'Times New Roman', serif;
+      letter-spacing: .08em;
+      cursor: pointer;
+    }
+    .restart-game:hover { background: #2c252f; }
+    .restart-game:focus-visible { outline: 2px solid #d4c5bd; outline-offset: 3px; }
+    @keyframes message-appear { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes death-veil { from { background-color: transparent; } }
+    @keyframes death-mist-reveal { from { opacity: 0; scale: .78; } }
+    @keyframes death-mist {
+      from { transform: translate(-5%, 3%) scale(.97); }
+      to { transform: translate(5%, -3%) scale(1.08); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .victory-message:not([hidden]), .death-screen:not([hidden]), .death-screen::before, .death-screen::after, .death-content { animation: none; }
+    }
+    @media (max-width: 700px) {
+      body { padding: 0; }
+      .game { width: 100vw; border: 0; }
+      .status { top: 8px; left: 12px; width: 32%; gap: 4px; }
+      .health-track { height: 11px; padding: 1px; }
+      .stamina-track { height: 7px; }
+      .boss-health { left: 20%; right: 20%; bottom: 10px; }
+      .boss-name { font-size: 11px; }
+      .boss-track { height: 9px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game" aria-label="Protótipo jogável das ruínas">
+    <canvas id="scene" aria-label="Sala isométrica. Use WASD ou as setas para mover, Shift para dash e Espaço para atacar."></canvas>
+    <div class="status">
+      <div class="track health-track" role="progressbar" aria-label="Vida do personagem" aria-valuenow="100"><div class="fill health"></div></div>
+      <div class="track stamina-track" role="progressbar" aria-label="Estamina do personagem" aria-valuenow="100"><div class="fill stamina"></div></div>
+    </div>
+    <div class="boss-health">
+      <div class="boss-name">O Guardião do Túmulo</div>
+      <div class="boss-track" role="progressbar" aria-label="Vida do chefe" aria-valuenow="100"><div class="boss-fill"></div></div>
+    </div>
+    <p id="victory-message" class="victory-message" role="status" hidden>Vitória!</p>
+    <div id="death-screen" class="death-screen" role="dialog" aria-modal="true" aria-labelledby="death-message" hidden>
+      <div class="death-content">
+        <h1 id="death-message" class="death-message">Erga-se novamente e mude seu destino!</h1>
+        <button id="restart-game" class="restart-game" type="button">Reiniciar</button>
+      </div>
+    </div>
+  </main>
+  <script src="personagem/atlas.js"></script>
+  <script src="personagem/personagem.js"></script>
+  <script src="capitulos/capitulo-1/boss/boss.js"></script>
+  <script>
+    (() => {
+      const canvas = document.querySelector('#scene');
+      const ctx = canvas.getContext('2d');
+      const healthBar = document.querySelector('.track.health-track');
+      const staminaBar = document.querySelector('.track.stamina-track');
+      const bossBar = document.querySelector('.boss-track');
+      const victoryMessage = document.querySelector('#victory-message');
+      const deathScreen = document.querySelector('#death-screen');
+      const restartButton = document.querySelector('#restart-game');
+      const image = new Image();
+      image.src = 'capitulos/capitulo-1/mapa/cemetery-arena-map.png';
+      const keys = new Set();
+      const controllerMovement = { x: 0, y: 0 };
+      const stickDeadZone = .19;
+      let gamepadAvailable = typeof window.navigator?.getGamepads === 'function';
+      let leftTriggerHeld = false;
+      let rightTriggerHeld = false;
+      let dashHeld = false;
+      const WORLD = { width: 1672, height: 941 };
+      const cloudBands = [
+        { x: 304, y: 49, width: 350, travel: 350, offset: 42, speed: 5, opacity: .32 },
+        { x: 398, y: 103, width: 269, travel: 407, offset: 47, speed: 10, opacity: .48 },
+        { x: 593, y: 12, width: 440, travel: 294, offset: 117, speed: 3, opacity: .27 },
+        { x: 490, y: 171, width: 300, travel: 270, offset: 147, speed: 7, opacity: .29 }
+      ];
+      const cloudTexture = document.createElement('canvas');
+      cloudTexture.width = 512;
+      cloudTexture.height = 144;
+      const cloudCtx = cloudTexture.getContext('2d');
+      const cloudPuffs = [
+        [69, 86, 56], [114, 73, 62], [161, 89, 50], [198, 61, 58],
+        [243, 70, 68], [290, 83, 57], [330, 55, 51], [366, 75, 62],
+        [417, 89, 52], [459, 82, 44]
+      ];
+      for (const [x, y, radius] of cloudPuffs) {
+        const mist = cloudCtx.createRadialGradient(x, y, 0, x, y, radius);
+        mist.addColorStop(0, 'rgba(144, 170, 201, .57)');
+        mist.addColorStop(.48, 'rgba(121, 149, 183, .28)');
+        mist.addColorStop(1, 'rgba(86, 113, 150, 0)');
+        cloudCtx.fillStyle = mist;
+        cloudCtx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+      }
+      const candleGroups = [
+        { light: [296, 347, 51], flames: [[295, 329, 7], [286, 341, 4], [304, 338, 5]] },
+        { light: [423, 282, 39], flames: [[422, 268, 6], [430, 277, 4]] },
+        { light: [813, 286, 42], flames: [[813, 270, 7], [806, 281, 4], [820, 278, 4]] },
+        { light: [1283, 277, 32], flames: [[1283, 266, 5], [1289, 274, 3]] },
+        { light: [1304, 300, 39], flames: [[1302, 288, 6], [1308, 292, 4]] },
+        { light: [1484, 498, 44], flames: [[1484, 484, 7], [1476, 494, 4], [1491, 494, 4]] },
+        { light: [1566, 789, 48], flames: [[1565, 770, 7], [1574, 781, 5]] },
+        { light: [390, 885, 42], flames: [[390, 868, 7], [381, 875, 5], [398, 883, 4]] },
+        { light: [190, 680, 47], flames: [[190, 656, 7], [181, 673, 4], [199, 665, 6]] },
+        { light: [255, 632, 39], flames: [[255, 614, 7], [247, 627, 4], [263, 624, 5]] },
+        { light: [178, 467, 30], flames: [[164, 460, 3], [171, 461, 3], [190, 463, 4]] }
+      ];
+      const candleGlow = document.createElement('canvas');
+      candleGlow.width = candleGlow.height = 128;
+      const glowCtx = candleGlow.getContext('2d');
+      const glowGradient = glowCtx.createRadialGradient(64, 64, 0, 64, 64, 64);
+      glowGradient.addColorStop(0, 'rgba(255, 178, 86, .64)');
+      glowGradient.addColorStop(.32, 'rgba(252, 130, 42, .33)');
+      glowGradient.addColorStop(.68, 'rgba(224, 78, 20, .12)');
+      glowGradient.addColorStop(1, 'rgba(224, 72, 18, 0)');
+      glowCtx.fillStyle = glowGradient;
+      glowCtx.fillRect(0, 0, candleGlow.width, candleGlow.height);
+      const playerSpawn = { x: 704, y: 573 };
+      const enemySpawn = { x: 1248, y: 395 };
+      const enemyEntrance = { x: 1180, y: 485 };
+      const arenaOutline = [
+        [295, 533], [304, 511], [371, 448], [404, 425], [495, 383],
+        [551, 373], [641, 348], [681, 348], [733, 360], [791, 365],
+        [883, 334], [930, 338], [1010, 365], [1059, 394], [1128, 413],
+        [1165, 444], [1225, 461], [1297, 514], [1361, 579], [1377, 606],
+        [1371, 657], [1332, 670], [1235, 683], [1198, 710], [1142, 742],
+        [1081, 754], [975, 755], [935, 741], [866, 754], [817, 778],
+        [781, 789], [665, 796], [604, 781], [508, 763], [486, 753],
+        [466, 733], [404, 701], [369, 656], [326, 596], [297, 550]
+      ];
+      let view = { x: 0, y: 0, scale: 1, width: 0, height: 0 };
+
+      function resize() {
+        const rect = canvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+        const scale = Math.min(canvas.width / WORLD.width, canvas.height / WORLD.height);
+        view = { x: (canvas.width - WORLD.width * scale) / 2, y: (canvas.height - WORLD.height * scale) / 2, scale, width: canvas.width, height: canvas.height };
+      }
+
+      function insideRoom(x, y) {
+        let inside = false;
+        // A horizontal ray from the character's feet crosses the outline an odd number of times inside the arena.
+        for (let i = 0, previous = arenaOutline.length - 1; i < arenaOutline.length; previous = i++) {
+          const [startX, startY] = arenaOutline[previous];
+          const [endX, endY] = arenaOutline[i];
+          if ((startY > y) === (endY > y)) continue;
+          const crossingX = startX + (y - startY) * (endX - startX) / (endY - startY);
+          if (x < crossingX) inside = !inside;
+        }
+        return inside;
+      }
+
+      function updateBar(bar, percent) {
+        bar.firstElementChild.style.width = `${percent}%`;
+        bar.setAttribute('aria-valuenow', Math.round(percent));
+      }
+
+      function drawClouds(time) {
+        ctx.save();
+        for (const { x, y, width, travel, offset, speed, opacity } of cloudBands) {
+          const distance = (offset + time * speed) % travel;
+          const progress = distance / travel;
+          const fade = Math.min(1, progress * 7, (1 - progress) * 7);
+          ctx.globalAlpha = opacity * fade;
+          ctx.drawImage(cloudTexture, x + distance, y, width, width * .25);
+        }
+        ctx.restore();
+      }
+
+      function drawCandlelight(time) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        for (const { light: [x, y, size], flames } of candleGroups) {
+          const phase = x * .13 + y * .07;
+          const flicker = Math.sin(time * 8 + phase) * .65 + Math.sin(time * 13 + phase * 2) * .35;
+          const radius = size * (1.14 + flicker * .08);
+          const depth = radius * .66;
+          ctx.globalAlpha = .64 + flicker * .15;
+          ctx.drawImage(candleGlow, x - radius, y - depth, radius * 2, depth * 2);
+
+          for (const [wickX, wickY, flameSize] of flames) {
+            const sway = Math.sin(time * 10 + wickX * .31 + wickY * .09);
+            const height = flameSize * (1.1 + flicker * .12 + sway * .11);
+            const width = height * .3;
+            ctx.globalAlpha = .8 + flicker * .12;
+            ctx.fillStyle = '#ff7937';
+            ctx.beginPath();
+            ctx.moveTo(wickX, wickY + 1);
+            ctx.quadraticCurveTo(wickX - width * 1.7, wickY - height * .22, wickX + sway, wickY - height);
+            ctx.quadraticCurveTo(wickX + width * 1.9, wickY - height * .2, wickX, wickY + 1);
+            ctx.fill();
+            ctx.fillStyle = '#ffe4a8';
+            ctx.beginPath();
+            ctx.ellipse(wickX + sway * .22, wickY - height * .19, width * .43, height * .24, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      function damagePlayer(amount) {
+        player.health = Math.max(0, player.health - amount);
+        updateBar(healthBar, player.health);
+        if (player.health === 0) {
+          keys.clear();
+          deathScreen.hidden = false;
+          restartButton.focus({ preventScroll: true });
+        }
+      }
+
+      const { player, attack, dash, update: updatePlayer, drawPlayer, drawAttackEffect, attackContains, speed } =
+        window.createPlayer({ ctx, keys, insideRoom, spawn: playerSpawn, controllerMovement });
+      let previousStamina = player.stamina;
+      let staminaGlow;
+      const { enemy, updateEnemy, drawAura, drawEnemy } =
+        window.createBoss({
+          ctx, player, insideRoom, damagePlayer, attackContains, playerSpeed: speed,
+          spawn: enemySpawn, entrance: enemyEntrance
+        });
+
+      function updateGamepad() {
+        if (!gamepadAvailable) return;
+        let pad;
+        try {
+          pad = window.navigator.getGamepads().find(device => device?.connected && device.mapping === 'standard');
+        } catch (error) {
+          if (error.name !== 'SecurityError') throw error;
+          gamepadAvailable = false;
+        }
+
+        const pressed = index => pad?.buttons[index]?.pressed === true;
+        const dpadX = Number(pressed(15)) - Number(pressed(14));
+        const dpadY = Number(pressed(13)) - Number(pressed(12));
+        const stickX = pad?.axes[0] ?? 0;
+        const stickY = pad?.axes[1] ?? 0;
+        const length = Math.hypot(stickX, stickY);
+        const scale = length > stickDeadZone
+          ? (Math.min(1, length) - stickDeadZone) / ((1 - stickDeadZone) * length)
+          : 0;
+        controllerMovement.x = dpadX || dpadY ? dpadX : stickX * scale;
+        controllerMovement.y = dpadX || dpadY ? dpadY : stickY * scale;
+
+        const leftTriggerDown = pressed(6);
+        const rightTriggerDown = pressed(7);
+        const dashDown = pressed(0);
+        const attackStarted = (leftTriggerDown && !leftTriggerHeld) || (rightTriggerDown && !rightTriggerHeld);
+        const dashStarted = dashDown && !dashHeld;
+        leftTriggerHeld = leftTriggerDown;
+        rightTriggerHeld = rightTriggerDown;
+        dashHeld = dashDown;
+        if (player.health === 0) {
+          if (dashStarted) restartButton.click();
+        } else if (dashStarted) {
+          dash();
+        } else if (attackStarted) {
+          attack(controllerMovement);
+        }
+      }
+
+      function frame(now) {
+        const time = now / 1000;
+        const mapLoaded = image.complete && image.naturalWidth;
+        ctx.clearRect(0, 0, view.width, view.height);
+        ctx.fillStyle = '#090b12'; ctx.fillRect(0, 0, view.width, view.height);
+        if (mapLoaded) {
+          ctx.drawImage(image, view.x, view.y, WORLD.width * view.scale, WORLD.height * view.scale);
+        }
+        const dt = Math.min(0.04, frame.last ? time - frame.last : 0);
+        frame.last = time;
+        updateGamepad();
+        if (player.health > 0) {
+          updatePlayer(dt);
+          updateEnemy(dt);
+          if (enemy.defeated && victoryMessage.hidden) victoryMessage.hidden = false;
+        }
+        ctx.save();
+        ctx.translate(view.x, view.y); ctx.scale(view.scale, view.scale);
+        if (mapLoaded) {
+          drawClouds(time);
+          drawCandlelight(time);
+        }
+        drawAura(time);
+        drawAttackEffect();
+        if (player.y < enemy.y) { drawPlayer(); drawEnemy(time); }
+        else { drawEnemy(time); drawPlayer(); }
+        ctx.restore();
+        updateBar(staminaBar, player.stamina);
+        if (player.stamina < previousStamina) {
+          staminaGlow?.cancel();
+          staminaGlow = staminaBar.animate([
+            { boxShadow: '0 0 4px 1px #ceffc8, 0 0 11px 3px #65ef7a', backgroundColor: '#60c46e' },
+            { boxShadow: '0 0 0 0 #ceffc800, 0 0 0 0 #65ef7a00', backgroundColor: '#14271b' }
+          ], { duration: 340, easing: 'ease-out' });
+        }
+        previousStamina = player.stamina;
+        updateBar(bossBar, enemy.health / enemy.maxHealth * 100);
+        requestAnimationFrame(frame);
+      }
+
+      window.addEventListener('resize', resize);
+      window.addEventListener('keydown', event => {
+        if (player.health === 0) return;
+        const key = event.key.toLowerCase();
+        if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key)) event.preventDefault();
+        keys.add(key);
+        if (!event.repeat && key === ' ') attack();
+        if (!event.repeat && key === 'shift') dash();
+      });
+      window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
+      window.addEventListener('blur', () => keys.clear());
+      canvas.addEventListener('pointerdown', event => {
+        if (player.health === 0 || player.attacking > 0 || player.dashing > 0) return;
+        const rect = canvas.getBoundingClientRect();
+        const px = (event.clientX - rect.left) * (canvas.width / rect.width);
+        const py = (event.clientY - rect.top) * (canvas.height / rect.height);
+        const targetX = (px - view.x) / view.scale;
+        const targetY = (py - view.y) / view.scale;
+        player.facing = Math.atan2(targetY - player.y, targetX - player.x);
+        attack();
+      });
+      restartButton.addEventListener('click', () => location.reload());
+      image.addEventListener('load', resize);
+      resize();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
