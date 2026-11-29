@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#11112b">
   <title>Ruínas — Protótipo</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <style>
     :root { color-scheme: dark; font-family: Inter, "Segoe UI", sans-serif; background: #101126; color: #f3e8d2; }
     * { box-sizing: border-box; }
@@ -207,7 +210,7 @@
 <body>
   <main class="game" aria-label="Protótipo jogável das ruínas">
     <canvas id="scene" aria-label="Sala isométrica. Use WASD ou as setas para mover, Shift para dash e Espaço para atacar."></canvas>
-    <p class="game-version">v0.1.1</p>
+    <p class="game-version"></p>
     <div class="status">
       <div class="track health-track" role="progressbar" aria-label="Vida do personagem" aria-valuenow="100"><div class="fill health"></div></div>
       <div class="track stamina-track" role="progressbar" aria-label="Estamina do personagem" aria-valuenow="100"><div class="fill stamina"></div></div>
@@ -230,11 +233,19 @@
       </div>
     </div>
   </main>
+  <script src="version.js"></script>
   <script src="personagem/atlas.js"></script>
   <script src="personagem/personagem.js"></script>
   <script src="capitulos/capitulo-1/boss/boss.js"></script>
   <script>
     (() => {
+      document.querySelector('.game-version').textContent = `v${GAME_VERSION}`;
+      if (window.isSecureContext && /^https?:$/.test(location.protocol) && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(error => {
+          console.warn('Falha ao preparar o jogo para uso offline:', error);
+        });
+      }
+
       const canvas = document.querySelector('#scene');
       const ctx = canvas.getContext('2d');
       const healthBar = document.querySelector('.track.health-track');
