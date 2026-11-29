@@ -8,10 +8,24 @@
   <style>
     :root { color-scheme: dark; font-family: Inter, "Segoe UI", sans-serif; background: #101126; color: #f3e8d2; }
     * { box-sizing: border-box; }
+    @font-face {
+      font-family: "Roman Antique";
+      src: url("roman_antique/RomanAntique.ttf") format("truetype");
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Roman Antique";
+      src: url("roman_antique/RomanAntique-Italic.ttf") format("truetype");
+      font-style: italic;
+      font-weight: 400;
+      font-display: swap;
+    }
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px; }
     .game { position: relative; width: min(calc(100vw - 40px), calc((100vh - 40px) * 16 / 9)); aspect-ratio: 16 / 9; overflow: hidden; background: #171633; border: 1px solid #414064; box-shadow: 0 24px 80px #05050f99; }
     canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
-    .status, .boss-health { position: absolute; z-index: 1; pointer-events: none; }
+    .status, .boss-health, .gate-instruction { position: absolute; z-index: 1; pointer-events: none; }
     .status {
       --ornament-size: clamp(44px, 6vw, 70px);
       top: 16px;
@@ -55,23 +69,31 @@
       outline: 1px solid #596852;
     }
     .stamina { background: #59ac64; width: 100%; }
-    .boss-health { left: 15%; right: 15%; bottom: 18px; text-align: center; text-shadow: 0 2px 8px #080817; }
+    .boss-health { left: 15%; right: 15%; bottom: 96px; text-align: center; text-shadow: 0 2px 8px #080817; }
     .boss-name { margin-bottom: 5px; font-size: 16px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: #e7d9ca; }
     .boss-track { height: 12px; padding: 2px; background: #100d10dd; border: 1px solid #a99b8c; box-shadow: 0 2px 10px #000b; }
     .boss-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #67131b, #bd2833, #e45a50); transition: width .16s linear; }
-    .victory-message:not([hidden]) {
+    .gate-instruction { left: 15%; right: 15%; bottom: 96px; margin: 0; color: #f3e8d2; font: clamp(24px, 3.2vw, 34px)/1.2 "Roman Antique", Georgia, serif; text-align: center; text-shadow: 0 2px 8px #080817, 0 0 18px #d1aa7066; }
+    .victory-screen:not([hidden]) {
       position: absolute;
       inset: 0;
       z-index: 2;
       display: grid;
       place-items: center;
-      margin: 0;
-      color: #fff;
-      font: 600 clamp(24px, 5vw, 60px) Georgia, 'Times New Roman', serif;
-      text-shadow: 0 2px 6px #000, 0 0 24px #000;
-      pointer-events: none;
-      animation: message-appear .65s ease-out both;
+      overflow: hidden;
+      background: radial-gradient(ellipse at center, #11101988, #030307c9 76%);
+      animation: victory-veil 4s 4s ease-in both;
     }
+    .victory-content { display: grid; justify-items: center; gap: clamp(12px, 2.5vw, 22px); padding: 20px; text-align: center; animation: victory-expand 8s ease-out both; }
+    .victory-boss-name {
+      max-width: 16ch;
+      margin: 0;
+      order: 1;
+      color: #cfc4b2;
+      font: clamp(16px, 2.6vw, 26px)/1.2 "Roman Antique", Georgia, serif;
+      text-shadow: 0 2px 8px #000;
+    }
+    .victory-message { margin: 0; order: 0; color: #fff; font: clamp(72px, 15vw, 180px)/1 "Roman Antique", Georgia, serif; letter-spacing: .04em; text-shadow: 0 3px 14px #000, 0 0 38px #d1aa7066; }
     .death-screen:not([hidden]) {
       position: absolute;
       z-index: 2;
@@ -113,7 +135,7 @@
       margin: 0;
       max-width: 22ch;
       color: #fff;
-      font: 600 clamp(20px, 4.6vw, 56px)/1.12 Georgia, 'Times New Roman', serif;
+      font: 400 clamp(20px, 4.6vw, 56px)/1.12 "Roman Antique", Georgia, serif;
       letter-spacing: .025em;
       text-wrap: balance;
       filter: drop-shadow(0 3px 14px #000);
@@ -133,13 +155,20 @@
       border: 1px solid #8e8484;
       background: #151219e8;
       color: #fff;
-      font: 600 clamp(12px, 1.7vw, 16px) Georgia, 'Times New Roman', serif;
+      font: 400 clamp(12px, 1.7vw, 16px) "Roman Antique", Georgia, serif;
       letter-spacing: .08em;
       cursor: pointer;
     }
     .restart-game:hover { background: #2c252f; }
     .restart-game:focus-visible { outline: 2px solid #d4c5bd; outline-offset: 3px; }
     @keyframes message-appear { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes victory-veil { to { opacity: 0; visibility: hidden; } }
+    @keyframes victory-expand {
+      0% { opacity: 0; transform: scale(.58); filter: blur(5px); }
+      12% { opacity: 1; transform: scale(1); filter: blur(0); }
+      60% { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(1.48); filter: blur(4px); }
+    }
     @keyframes death-veil { from { background-color: transparent; } }
     @keyframes death-mist-reveal { from { opacity: 0; scale: .78; } }
     @keyframes death-mist {
@@ -147,7 +176,7 @@
       to { transform: translate(5%, -3%) scale(1.08); }
     }
     @media (prefers-reduced-motion: reduce) {
-      .victory-message:not([hidden]), .death-screen:not([hidden]), .death-screen::before, .death-screen::after, .death-content { animation: none; }
+      .victory-screen:not([hidden]), .victory-content, .death-screen:not([hidden]), .death-screen::before, .death-screen::after, .death-content { animation: none; }
     }
     @media (max-width: 700px) {
       body { padding: 0; }
@@ -155,9 +184,10 @@
       .status { top: 8px; left: 12px; width: 32%; gap: 4px; }
       .health-track { height: 11px; padding: 1px; }
       .stamina-track { height: 7px; }
-      .boss-health { left: 20%; right: 20%; bottom: 10px; }
+      .boss-health { left: 20%; right: 20%; bottom: 72px; }
       .boss-name { font-size: 11px; }
       .boss-track { height: 9px; }
+      .gate-instruction { bottom: 72px; font-size: clamp(24px, 6vw, 32px); }
     }
   </style>
 </head>
@@ -172,7 +202,13 @@
       <div class="boss-name">O Guardião do Túmulo</div>
       <div class="boss-track" role="progressbar" aria-label="Vida do chefe" aria-valuenow="100"><div class="boss-fill"></div></div>
     </div>
-    <p id="victory-message" class="victory-message" role="status" hidden>Vitória!</p>
+    <p id="gate-instruction" class="gate-instruction" hidden>Vá até o portão</p>
+    <div id="victory-screen" class="victory-screen" role="dialog" aria-modal="true" aria-labelledby="victory-boss-name" hidden>
+      <div class="victory-content">
+        <p class="victory-message" role="status" aria-label="Vitória!">Vitória!</p>
+        <p id="victory-boss-name" class="victory-boss-name">O Guardião do Túmulo</p>
+      </div>
+    </div>
     <div id="death-screen" class="death-screen" role="dialog" aria-modal="true" aria-labelledby="death-message" hidden>
       <div class="death-content">
         <h1 id="death-message" class="death-message">Erga-se novamente e mude seu destino!</h1>
@@ -190,11 +226,13 @@
       const healthBar = document.querySelector('.track.health-track');
       const staminaBar = document.querySelector('.track.stamina-track');
       const bossBar = document.querySelector('.boss-track');
-      const victoryMessage = document.querySelector('#victory-message');
+      const bossHealth = document.querySelector('.boss-health');
+      const gateInstruction = document.querySelector('#gate-instruction');
+      const victoryScreen = document.querySelector('#victory-screen');
       const deathScreen = document.querySelector('#death-screen');
       const restartButton = document.querySelector('#restart-game');
       const image = new Image();
-      image.src = 'capitulos/capitulo-1/mapa/cemetery-arena-map.png';
+      image.src = 'capitulos/capitulo-1/mapa/cemetery-arena-map.jpg';
       const keys = new Set();
       const controllerMovement = { x: 0, y: 0 };
       const stickDeadZone = .19;
@@ -252,16 +290,30 @@
       const playerSpawn = { x: 704, y: 573 };
       const enemySpawn = { x: 1248, y: 395 };
       const enemyEntrance = { x: 1180, y: 485 };
-      const arenaOutline = [
+      const arenaBackOutline = [
         [295, 533], [304, 511], [371, 448], [404, 425], [495, 383],
         [551, 373], [641, 348], [681, 348], [733, 360], [791, 365],
-        [883, 334], [930, 338], [1010, 365], [1059, 394], [1128, 413],
-        [1165, 444], [1225, 461], [1297, 514], [1361, 579], [1377, 606],
+        [883, 334], [930, 338], [1010, 365], [1059, 394], [1105, 411]
+      ];
+      const stairBarrierOutline = [
+        [1125, 417], [1149, 427], [1173, 442], [1202, 456],
+        [1230, 472], [1254, 482]
+      ];
+      const arenaFrontOutline = [
+        [1262, 490], [1297, 514], [1361, 579], [1377, 606],
         [1371, 657], [1332, 670], [1235, 683], [1198, 710], [1142, 742],
         [1081, 754], [975, 755], [935, 741], [866, 754], [817, 778],
         [781, 789], [665, 796], [604, 781], [508, 763], [486, 753],
         [466, 733], [404, 701], [369, 656], [326, 596], [297, 550]
       ];
+      const stairPathOutline = [
+        [1133, 398], [1158, 380], [1180, 369], [1202, 356], [1219, 351],
+        [1269, 331], [1362, 389], [1354, 423],
+        [1329, 440], [1305, 454], [1289, 472], [1276, 487]
+      ];
+      const arenaOutline = [...arenaBackOutline, ...stairBarrierOutline, ...arenaFrontOutline];
+      const victoryOutline = [...arenaBackOutline, ...stairPathOutline, ...arenaFrontOutline];
+      const gateLine = { start: [1267, 350], end: [1347, 400] };
       let view = { x: 0, y: 0, scale: 1, width: 0, height: 0 };
 
       function resize() {
@@ -274,16 +326,35 @@
       }
 
       function insideRoom(x, y) {
+        const outline = enemy.defeated ? victoryOutline : arenaOutline;
         let inside = false;
-        // A horizontal ray from the character's feet crosses the outline an odd number of times inside the arena.
-        for (let i = 0, previous = arenaOutline.length - 1; i < arenaOutline.length; previous = i++) {
-          const [startX, startY] = arenaOutline[previous];
-          const [endX, endY] = arenaOutline[i];
+        // Movement uses the feet position in the map's original 1672 × 941 coordinates.
+        for (let i = 0, previous = outline.length - 1; i < outline.length; previous = i++) {
+          const [startX, startY] = outline[previous];
+          const [endX, endY] = outline[i];
           if ((startY > y) === (endY > y)) continue;
           const crossingX = startX + (y - startY) * (endX - startX) / (endY - startY);
           if (x < crossingX) inside = !inside;
         }
         return inside;
+      }
+
+      function crossedGateLine(previousX, previousY, x, y) {
+        if (!enemy.defeated) return false;
+        const [startX, startY] = gateLine.start;
+        const [endX, endY] = gateLine.end;
+        const lineX = endX - startX;
+        const lineY = endY - startY;
+        const previousSide = lineX * (previousY - startY) - lineY * (previousX - startX);
+        const currentSide = lineX * (y - startY) - lineY * (x - startX);
+        if (previousSide <= 0 || currentSide > 0) return false;
+
+        const progress = previousSide / (previousSide - currentSide);
+        const crossingX = previousX + (x - previousX) * progress;
+        const crossingY = previousY + (y - previousY) * progress;
+        const lineLengthSquared = lineX * lineX + lineY * lineY;
+        const lineProgress = ((crossingX - startX) * lineX + (crossingY - startY) * lineY) / lineLengthSquared;
+        return lineProgress >= 0 && lineProgress <= 1;
       }
 
       function updateBar(bar, percent) {
@@ -344,13 +415,13 @@
         }
       }
 
-      const { player, attack, dash, update: updatePlayer, drawPlayer, drawAttackEffect, attackContains, speed } =
+      const { player, attack, dash, update: updatePlayer, drawPlayer, drawAttackEffect, attackContains, getHitbox: getPlayerHitbox, speed } =
         window.createPlayer({ ctx, keys, insideRoom, spawn: playerSpawn, controllerMovement });
       let previousStamina = player.stamina;
       let staminaGlow;
       const { enemy, updateEnemy, drawAura, drawEnemy } =
         window.createBoss({
-          ctx, player, insideRoom, damagePlayer, attackContains, playerSpeed: speed,
+          ctx, player, insideRoom, damagePlayer, attackContains, getPlayerHitbox, playerSpeed: speed,
           spawn: enemySpawn, entrance: enemyEntrance
         });
 
@@ -405,9 +476,19 @@
         frame.last = time;
         updateGamepad();
         if (player.health > 0) {
+          const previousPlayerX = player.x;
+          const previousPlayerY = player.y;
           updatePlayer(dt);
           updateEnemy(dt);
-          if (enemy.defeated && victoryMessage.hidden) victoryMessage.hidden = false;
+          if (enemy.defeated && victoryScreen.hidden) {
+            victoryScreen.hidden = false;
+            bossHealth.hidden = true;
+            gateInstruction.hidden = false;
+          }
+          if (crossedGateLine(previousPlayerX, previousPlayerY, player.x, player.y)) {
+            location.reload();
+            return;
+          }
         }
         ctx.save();
         ctx.translate(view.x, view.y); ctx.scale(view.scale, view.scale);

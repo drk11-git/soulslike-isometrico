@@ -1,4 +1,4 @@
-window.createBoss = function ({ ctx, player, insideRoom, damagePlayer, attackContains, playerSpeed, spawn, entrance }) {
+window.createBoss = function ({ ctx, player, insideRoom, damagePlayer, attackContains, getPlayerHitbox, playerSpeed, spawn, entrance }) {
   const enemyImage = new Image();
   enemyImage.src = 'capitulos/capitulo-1/boss/assets/enemy-sprites-atlas.png';
   const enemy = {
@@ -19,7 +19,31 @@ window.createBoss = function ({ ctx, player, insideRoom, damagePlayer, attackCon
   let lastAttackHit = 0;
 
   function directionIndex(angle) {
-    return ((Math.round((angle + Math.PI / 2) / (Math.PI / 4)) % 8) + 8) % 8;
+    return ((Math.round((angle - Math.PI / 2) / (Math.PI / 4)) % 8) + 8) % 8;
+  }
+
+  function getEnemyHitbox() {
+    const padding = 2;
+    return {
+      left: enemy.x - 56 - padding,
+      top: enemy.y - 132 - padding,
+      right: enemy.x + 56 + padding,
+      bottom: enemy.y + padding
+    };
+  }
+
+  function auraTouchesPlayerHitbox() {
+    const hitbox = getPlayerHitbox();
+    const closestX = Math.max(hitbox.left, Math.min(enemy.x, hitbox.right));
+    const closestY = Math.max(hitbox.top, Math.min(enemy.y, hitbox.bottom));
+    const nearestDistance = Math.hypot(closestX - enemy.x, closestY - enemy.y);
+    const farthestDistance = Math.max(
+      Math.hypot(hitbox.left - enemy.x, hitbox.top - enemy.y),
+      Math.hypot(hitbox.right - enemy.x, hitbox.top - enemy.y),
+      Math.hypot(hitbox.left - enemy.x, hitbox.bottom - enemy.y),
+      Math.hypot(hitbox.right - enemy.x, hitbox.bottom - enemy.y)
+    );
+    return enemy.auraRadius + 18 >= nearestDistance && enemy.auraRadius - 18 <= farthestDistance;
   }
 
   function updateEnemyBehavior(dt) {
@@ -65,8 +89,7 @@ window.createBoss = function ({ ctx, player, insideRoom, damagePlayer, attackCon
         enemy.auraRadius = AURA_MAX_RADIUS - (AURA_MAX_RADIUS - AURA_MIN_RADIUS) * shrinkProgress;
       }
 
-      const playerDistance = Math.hypot(dx, dy);
-      if (!enemy.auraHit && Math.abs(playerDistance - enemy.auraRadius) <= 18) {
+      if (!enemy.auraHit && auraTouchesPlayerHitbox()) {
         damagePlayer(AURA_DAMAGE);
         enemy.auraHit = true;
       }
@@ -90,7 +113,7 @@ window.createBoss = function ({ ctx, player, insideRoom, damagePlayer, attackCon
     enemy.hurt = Math.max(0, enemy.hurt - dt);
     updateEnemyBehavior(dt);
     if (player.health === 0 || enemy.state !== 'recovery') return;
-    if (lastAttackHit === player.attackId || !attackContains(enemy.x, enemy.y)) return;
+    if (lastAttackHit === player.attackId || !attackContains(enemy.x, enemy.y, getEnemyHitbox())) return;
     lastAttackHit = player.attackId;
     enemy.health = Math.max(0, enemy.health - PLAYER_HIT_DAMAGE);
     enemy.hurt = 0.28;

@@ -43,8 +43,7 @@ window.createPlayer = function ({ ctx, keys, insideRoom, spawn, controllerMoveme
     player.cooldown = 0.48;
   }
 
-  function drawPlayer() {
-    const { x, y } = player;
+  function currentSpriteFrame() {
     const direction = (Math.round((player.facing - Math.PI / 2) / (Math.PI / 4)) + 8) % 8;
     let action = 'walk';
     let frameIndex = player.step ? Math.floor(player.walkTime * 9) % 4 : 0;
@@ -56,8 +55,24 @@ window.createPlayer = function ({ ctx, keys, insideRoom, spawn, controllerMoveme
       frameIndex = Math.min(3, Math.floor((1 - player.dashing / DASH_DURATION) * 4));
     }
     const sheet = atlas.sheets[action];
-    const sprite = sprites[action];
     const source = sheet.frames[frameIndex * 8 + direction];
+    return { sheet, source, sprite: sprites[action] };
+  }
+
+  function getHitbox() {
+    const { sheet, source } = currentSpriteFrame();
+    const padding = 2;
+    return {
+      left: player.x - source.pivotX * sheet.scale - padding,
+      top: player.y - source.pivotY * sheet.scale - padding,
+      right: player.x + (source.width - source.pivotX) * sheet.scale + padding,
+      bottom: player.y + (source.height - source.pivotY) * sheet.scale + padding
+    };
+  }
+
+  function drawPlayer() {
+    const { x, y } = player;
+    const { sheet, source, sprite } = currentSpriteFrame();
     ctx.save();
     ctx.translate(x, y);
     ctx.fillStyle = '#100f24a8';
@@ -76,17 +91,24 @@ window.createPlayer = function ({ ctx, keys, insideRoom, spawn, controllerMoveme
     return progress >= 0.18 && progress <= 0.82 ? progress : null;
   }
 
-  function attackContains(x, y) {
+  function attackContains(x, y, targetHitbox = { left: x, right: x, top: y, bottom: y }) {
     if (activeAttackProgress() === null) return false;
-    const dx = x - player.x;
-    const dy = y - player.y;
-    if (Math.hypot(dx, dy) > ATTACK_RADIUS) return false;
     const cos = Math.cos(player.facing);
     const sin = Math.sin(player.facing);
-    const forward = dx * cos + dy * sin;
-    const lateral = dy * cos - dx * sin;
-    const angle = Math.atan2(Math.abs(lateral), forward);
-    return angle <= ATTACK_HALF_ANGLE + 1e-10;
+    const points = [
+      [Math.max(targetHitbox.left, Math.min(player.x, targetHitbox.right)), Math.max(targetHitbox.top, Math.min(player.y, targetHitbox.bottom))],
+      [targetHitbox.left, targetHitbox.top], [targetHitbox.right, targetHitbox.top],
+      [targetHitbox.left, targetHitbox.bottom], [targetHitbox.right, targetHitbox.bottom]
+    ];
+    return points.some(([targetX, targetY]) => {
+      const dx = targetX - player.x;
+      const dy = targetY - player.y;
+      if (Math.hypot(dx, dy) > ATTACK_RADIUS) return false;
+      const forward = dx * cos + dy * sin;
+      const lateral = dy * cos - dx * sin;
+      const angle = Math.atan2(Math.abs(lateral), forward);
+      return angle <= ATTACK_HALF_ANGLE + 1e-10;
+    });
   }
 
   function drawAttackEffect() {
@@ -135,5 +157,5 @@ window.createPlayer = function ({ ctx, keys, insideRoom, spawn, controllerMoveme
     if (player.cooldown === 0) player.stamina = Math.min(100, player.stamina + 19 * dt);
   }
 
-  return { player, attack, dash, update, drawPlayer, drawAttackEffect, attackContains, speed: PLAYER_SPEED };
+  return { player, attack, dash, update, drawPlayer, drawAttackEffect, attackContains, getHitbox, speed: PLAYER_SPEED };
 };
