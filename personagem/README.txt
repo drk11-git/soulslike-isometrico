@@ -1,11 +1,18 @@
 Personagem de teste baseado na referência enviada.
 
-assets/walk.png, assets/dash.png, assets/attack.png
-Cada PNG tem 1774 x 887 pixels, transparência real, 8 colunas e 4 linhas.
+assets/walk.png, assets/dash.png e assets/attack.png têm 1774 x 887 pixels,
+transparência real, 8 colunas e 4 linhas.
 Colunas da esquerda para a direita: sul, sudoeste, oeste, noroeste,
 norte, nordeste, leste, sudeste, em relação à tela.
 Linhas de cima para baixo: quadros 1, 2, 3 e 4 da animação.
-Total de 96 quadros. O repouso usa o primeiro quadro do movimento.
+São 96 quadros no total. O repouso usa o primeiro quadro do movimento.
+
+assets/death.png mede 444 x 222 pixels e contém dois quadros transparentes
+de 222 x 222 pixels:
+primeiro ajoelhado, depois de bruços.
+As silhuetas usam a mesma escala de exibição das sprites normais (0,419).
+A pose ajoelhada dura 0,7 segundo; a pose de bruços dura mais 0,65 segundo
+antes de aparecer a tela de derrota.
 
 atlas.js contém os retângulos de recorte e pivôs de cada quadro.
 Como as dimensões dos PNGs não são múltiplas de 8 e 4, use esses

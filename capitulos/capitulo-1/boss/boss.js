@@ -15,6 +15,7 @@ window.createBoss = function ({ ctx, player, insideRoom, damagePlayer, attackCon
   const AURA_DURATION = AURA_GROWTH_DURATION + AURA_FADE_DURATION;
   const AURA_MIN_RADIUS = 50;
   const AURA_MAX_RADIUS = 200;
+  const AURA_PEAK_RADIUS = Math.max(AURA_MAX_RADIUS, 375 * 1.28 / 2);
   const AURA_DAMAGE = 35;
   const RECOVERY_DURATION = 0.75;
   const PLAYER_HIT_DAMAGE = 24;
@@ -37,16 +38,16 @@ window.createBoss = function ({ ctx, player, insideRoom, damagePlayer, attackCon
 
   function auraTouchesPlayerHitbox() {
     const hitbox = getPlayerHitbox();
+    const auraCenterY = enemy.y - 74;
     const closestX = Math.max(hitbox.left, Math.min(enemy.x, hitbox.right));
-    const closestY = Math.max(hitbox.top, Math.min(enemy.y, hitbox.bottom));
-    const nearestDistance = Math.hypot(closestX - enemy.x, closestY - enemy.y);
-    const farthestDistance = Math.max(
-      Math.hypot(hitbox.left - enemy.x, hitbox.top - enemy.y),
-      Math.hypot(hitbox.right - enemy.x, hitbox.top - enemy.y),
-      Math.hypot(hitbox.left - enemy.x, hitbox.bottom - enemy.y),
-      Math.hypot(hitbox.right - enemy.x, hitbox.bottom - enemy.y)
-    );
-    return enemy.auraRadius + 18 >= nearestDistance && enemy.auraRadius - 18 <= farthestDistance;
+    const closestY = Math.max(hitbox.top, Math.min(auraCenterY, hitbox.bottom));
+    const nearestAuraDistance = Math.hypot(closestX - enemy.x, closestY - auraCenterY);
+    // The peak aura sprite is 480 px across; cover its full disk, including its center.
+    const overlapsAura = nearestAuraDistance <= AURA_PEAK_RADIUS;
+    const bossHitbox = getEnemyHitbox();
+    const overlapsBoss = hitbox.left <= bossHitbox.right && hitbox.right >= bossHitbox.left &&
+      hitbox.top <= bossHitbox.bottom && hitbox.bottom >= bossHitbox.top;
+    return overlapsAura || overlapsBoss;
   }
 
   function updateEnemyBehavior(dt) {

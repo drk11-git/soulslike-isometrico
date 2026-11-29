@@ -424,12 +424,10 @@
         updateBar(healthBar, player.health);
         if (player.health === 0) {
           keys.clear();
-          deathScreen.hidden = false;
-          restartButton.focus({ preventScroll: true });
         }
       }
 
-      const { player, attack, dash, update: updatePlayer, drawPlayer, drawAttackEffect, attackContains, getHitbox: getPlayerHitbox, speed } =
+      const { player, attack, dash, update: updatePlayer, drawPlayer, drawAttackEffect, attackContains, getHitbox: getPlayerHitbox, speed, deathAnimationDuration } =
         window.createPlayer({ ctx, keys, insideRoom, spawn: playerSpawn, controllerMovement });
       let previousStamina = player.stamina;
       let staminaGlow;
@@ -470,7 +468,7 @@
         rightTriggerHeld = rightTriggerDown;
         dashHeld = dashDown;
         if (player.health === 0) {
-          if (dashStarted) restartButton.click();
+          if (dashStarted && !deathScreen.hidden) restartButton.click();
         } else if (dashStarted) {
           dash();
         } else if (attackStarted) {
@@ -503,6 +501,10 @@
             location.reload();
             return;
           }
+        } else updatePlayer(dt);
+        if (player.health === 0 && player.deathTime >= deathAnimationDuration && deathScreen.hidden) {
+          deathScreen.hidden = false;
+          restartButton.focus({ preventScroll: true });
         }
         ctx.save();
         ctx.translate(view.x, view.y); ctx.scale(view.scale, view.scale);

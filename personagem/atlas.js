@@ -804,6 +804,16 @@ window.KNIGHT_ATLAS = {
         }
       ],
       "width": 1774
+    },
+    "death": {
+      "file": "personagem/assets/death.png",
+      "scale": 0.41912246234446626,
+      "frameWidth": 222,
+      "frameHeight": 222,
+      "frames": [
+        { "x": 0, "y": 0, "width": 222, "height": 222, "pivotX": 111, "pivotY": 220 },
+        { "x": 222, "y": 0, "width": 222, "height": 222, "pivotX": 111, "pivotY": 220 }
+      ]
     }
   }
 };

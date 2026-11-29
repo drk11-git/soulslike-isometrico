@@ -9,11 +9,14 @@ window.createPlayer = function ({ ctx, keys, insideRoom, spawn, controllerMoveme
   const player = {
     x: spawn.x, y: spawn.y, facing: -Math.PI / 2, stamina: 100, health: 100,
     attacking: 0, dashing: 0, cooldown: 0, step: 0, walkTime: 0,
-    attackId: 0
+    attackId: 0, deathTime: 0
   };
   const PLAYER_SPEED = 150;
   const ATTACK_DURATION = 0.4;
   const DASH_DURATION = 0.28;
+  const DEATH_KNEEL_DURATION = 0.7;
+  const DEATH_PRONE_DURATION = 0.65;
+  const DEATH_ANIMATION_DURATION = DEATH_KNEEL_DURATION + DEATH_PRONE_DURATION;
   const ATTACK_HALF_ANGLE = atlas.attackArcDegrees * Math.PI / 360;
   const ATTACK_RADIUS = 140;
 
@@ -72,6 +75,25 @@ window.createPlayer = function ({ ctx, keys, insideRoom, spawn, controllerMoveme
 
   function drawPlayer() {
     const { x, y } = player;
+    if (player.health === 0) {
+      const sheet = atlas.sheets.death;
+      const source = sheet.frames[player.deathTime < DEATH_KNEEL_DURATION ? 0 : 1];
+      const sprite = sprites.death;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = '#100f24a8';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, player.deathTime < DEATH_KNEEL_DURATION ? 20 : 34, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (sprite.complete && sprite.naturalWidth) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(sprite, source.x, source.y, source.width, source.height,
+          -source.pivotX * sheet.scale, -source.pivotY * sheet.scale,
+          source.width * sheet.scale, source.height * sheet.scale);
+      }
+      ctx.restore();
+      return;
+    }
     const { sheet, source, sprite } = currentSpriteFrame();
     ctx.save();
     ctx.translate(x, y);
@@ -133,6 +155,10 @@ window.createPlayer = function ({ ctx, keys, insideRoom, spawn, controllerMoveme
   }
 
   function update(dt) {
+    if (player.health === 0) {
+      player.deathTime = Math.min(DEATH_ANIMATION_DURATION, player.deathTime + dt);
+      return;
+    }
     const { x: dx, y: dy } = movementDirection();
     const moving = dx !== 0 || dy !== 0;
     player.attacking = Math.max(0, player.attacking - dt);
@@ -157,5 +183,8 @@ window.createPlayer = function ({ ctx, keys, insideRoom, spawn, controllerMoveme
     if (player.cooldown === 0) player.stamina = Math.min(100, player.stamina + 19 * dt);
   }
 
-  return { player, attack, dash, update, drawPlayer, drawAttackEffect, attackContains, getHitbox, speed: PLAYER_SPEED };
+  return {
+    player, attack, dash, update, drawPlayer, drawAttackEffect, attackContains, getHitbox,
+    speed: PLAYER_SPEED, deathAnimationDuration: DEATH_ANIMATION_DURATION
+  };
 };
