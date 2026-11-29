@@ -89,6 +89,101 @@
     .boss-track { height: 12px; padding: 2px; background: #100d10dd; border: 1px solid #a99b8c; box-shadow: 0 2px 10px #000b; }
     .boss-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #67131b, #bd2833, #e45a50); transition: width .16s linear; }
     .gate-instruction { left: 15%; right: 15%; bottom: 96px; margin: 0; color: #f3e8d2; font: clamp(24px, 3.2vw, 34px)/1.2 "Roman Antique", Georgia, serif; text-align: center; text-shadow: 0 2px 8px #080817, 0 0 18px #d1aa7066; }
+    .start-screen {
+      position: absolute;
+      z-index: 4;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      overflow: auto;
+      padding: clamp(18px, 4vw, 48px);
+      isolation: isolate;
+      background: #030307a8;
+      text-align: center;
+    }
+    .start-screen[hidden] { display: none; }
+    .start-smoke {
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .start-smoke::before,
+    .start-smoke::after {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: -30% -20%;
+      pointer-events: none;
+      filter: blur(22px);
+    }
+    .start-smoke::before {
+      opacity: .86;
+      background:
+        radial-gradient(ellipse at 18% 50%, #000 0 16%, #08070df0 33%, transparent 62%),
+        radial-gradient(ellipse at 77% 44%, #010104 0 19%, #08070de0 36%, transparent 68%),
+        radial-gradient(ellipse at 52% 86%, #000 0 13%, transparent 55%);
+      animation: start-smoke 12s ease-in-out infinite alternate;
+    }
+    .start-smoke::after {
+      opacity: .48;
+      background:
+        radial-gradient(ellipse at 28% 78%, #39323caa, transparent 43%),
+        radial-gradient(ellipse at 82% 72%, #28242eaa, transparent 47%);
+      animation: start-smoke 16s ease-in-out infinite alternate-reverse;
+    }
+    .start-content { width: min(760px, 100%); display: grid; justify-items: center; gap: clamp(12px, 2.4vh, 24px); }
+    .start-title {
+      margin: 0;
+      color: #f5eee6;
+      font: 400 clamp(26px, 5.2vw, 56px)/1.05 "Roman Antique", Georgia, serif;
+      letter-spacing: .045em;
+      text-shadow: 0 3px 16px #000, 0 0 36px #000;
+      text-wrap: balance;
+    }
+    .start-subtitle { margin: 0; color: #c8c0bb; font: clamp(12px, 1.5vw, 16px)/1.5 "Roman Antique", Georgia, serif; text-shadow: 0 2px 8px #000; }
+    .control-tutorial { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: min(620px, 100%); gap: 12px; }
+    .control-group {
+      padding: clamp(12px, 2vw, 20px);
+      border: 1px solid #b6a9a64a;
+      background: #08070bc9;
+      box-shadow: 0 8px 30px #0008;
+      color: #e7dfd7;
+      font: clamp(12px, 1.5vw, 15px)/1.55 "Roman Antique", Georgia, serif;
+    }
+    .control-group h2 { margin: 0 0 9px; color: #d5c4ae; font: inherit; font-size: 1.08em; letter-spacing: .12em; text-transform: uppercase; }
+    .control-group p { margin: 5px 0; }
+    .control-group kbd { color: #fff; font: inherit; font-weight: 700; }
+    .start-button {
+      min-width: 170px;
+      padding: .65em 1.65em;
+      border: 1px solid #c9b9ac;
+      background: #151219ed;
+      color: #fff;
+      font: 400 clamp(16px, 2vw, 21px) "Roman Antique", Georgia, serif;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      box-shadow: 0 5px 22px #0009;
+      cursor: pointer;
+    }
+    .start-button:hover { background: #302832; }
+    .start-button:focus-visible { outline: 2px solid #e9d6c2; outline-offset: 4px; }
+    .start-hint { margin: -6px 0 0; color: #b9b0ab; font: clamp(11px, 1.3vw, 14px)/1.4 "Roman Antique", Georgia, serif; text-shadow: 0 2px 8px #000; }
+    .music-unlock {
+      position: absolute;
+      z-index: 3;
+      right: 16px;
+      bottom: 16px;
+      padding: .5em .9em;
+      border: 1px solid #b6a9a6;
+      background: #08070bee;
+      color: #f3e8d2;
+      font: 400 clamp(12px, 1.5vw, 15px) "Roman Antique", Georgia, serif;
+      cursor: pointer;
+    }
+    .music-unlock[hidden] { display: none; }
+    .music-unlock:focus-visible { outline: 2px solid #e9d6c2; outline-offset: 3px; }
     .victory-screen:not([hidden]) {
       position: absolute;
       inset: 0;
@@ -190,12 +285,22 @@
       from { transform: translate(-5%, 3%) scale(.97); }
       to { transform: translate(5%, -3%) scale(1.08); }
     }
+    @keyframes start-smoke {
+      from { transform: translate(-4%, 2%) scale(.96); }
+      to { transform: translate(4%, -3%) scale(1.08); }
+    }
     @media (prefers-reduced-motion: reduce) {
-      .victory-screen:not([hidden]), .victory-content, .death-screen:not([hidden]), .death-screen::before, .death-screen::after, .death-content { animation: none; }
+      .victory-screen:not([hidden]), .victory-content, .death-screen:not([hidden]), .death-screen::before, .death-screen::after, .death-content, .start-smoke::before, .start-smoke::after { animation: none; }
     }
     @media (max-width: 700px) {
       body { padding: 0; }
       .game { width: 100vw; border: 0; }
+      .start-screen { padding: 14px; }
+      .start-screen { place-items: start center; }
+      .start-content { gap: 10px; margin-block: auto; }
+      .control-tutorial { gap: 8px; }
+      .control-group { padding: 11px 8px; font-size: 11px; }
+      .start-subtitle { display: none; }
       .status { top: 8px; left: 12px; width: 32%; gap: 4px; }
       .game-version { top: 8px; right: 12px; }
       .health-track { height: 11px; padding: 1px; }
@@ -211,6 +316,31 @@
   <main class="game" aria-label="Protótipo jogável das ruínas">
     <canvas id="scene" aria-label="Sala isométrica. Use WASD ou as setas para mover, Shift para dash e Espaço para atacar."></canvas>
     <p class="game-version"></p>
+    <section id="start-screen" class="start-screen" role="dialog" aria-modal="true" aria-labelledby="start-title">
+      <div class="start-smoke" aria-hidden="true"></div>
+      <div class="start-content">
+        <h1 id="start-title" class="start-title">O Guardião do Túmulo</h1>
+        <p class="start-subtitle">Aprenda os movimentos. Observe o inimigo. Sobreviva.</p>
+        <div class="control-tutorial" aria-label="Controles do jogo">
+          <section class="control-group" aria-labelledby="keyboard-controls-title">
+            <h2 id="keyboard-controls-title">Teclado</h2>
+            <p><kbd>W A S D</kbd> ou <kbd>↑ ↓ ← →</kbd> · Mover</p>
+            <p><kbd>Espaço</kbd> · Atacar</p>
+            <p><kbd>Shift</kbd> · Esquivar</p>
+          </section>
+          <section class="control-group" aria-labelledby="gamepad-controls-title">
+            <h2 id="gamepad-controls-title">Controle</h2>
+            <p>Analógico esquerdo · Mover</p>
+            <p><kbd>L2 / LT</kbd> · Atacar à esquerda</p>
+            <p><kbd>R2 / RT</kbd> · Atacar à direita</p>
+            <p><kbd>A / ✕</kbd> · Esquivar</p>
+          </section>
+        </div>
+        <button id="start-game" class="start-button" type="button">Iniciar</button>
+        <p class="start-hint">Pressione Espaço ou A (Xbox) / ✕ (PlayStation)</p>
+      </div>
+    </section>
+    <button id="music-unlock" class="music-unlock" type="button" hidden>Ativar música</button>
     <div class="status">
       <div class="track health-track" role="progressbar" aria-label="Vida do personagem" aria-valuenow="100"><div class="fill health"></div></div>
       <div class="track stamina-track" role="progressbar" aria-label="Estamina do personagem" aria-valuenow="100"><div class="fill stamina"></div></div>
@@ -233,6 +363,8 @@
       </div>
     </div>
   </main>
+  <audio id="game-music" src="audio/graves-under-the-pale-moon.m4a"
+    data-death-track="audio/empty-throne.m4a" preload="auto" loop></audio>
   <script src="version.js"></script>
   <script src="personagem/atlas.js"></script>
   <script src="personagem/personagem.js"></script>
@@ -256,6 +388,10 @@
       const victoryScreen = document.querySelector('#victory-screen');
       const deathScreen = document.querySelector('#death-screen');
       const restartButton = document.querySelector('#restart-game');
+      const startScreen = document.querySelector('#start-screen');
+      const startButton = document.querySelector('#start-game');
+      const musicUnlockButton = document.querySelector('#music-unlock');
+      const music = document.querySelector('#game-music');
       const image = new Image();
       image.src = 'capitulos/capitulo-1/mapa/cemetery-arena-map.jpg';
       const keys = new Set();
@@ -268,6 +404,7 @@
       let leftTriggerHeld = false;
       let rightTriggerHeld = false;
       let dashHeld = false;
+      let gameStarted = false;
       const WORLD = { width: 1672, height: 941 };
       const cloudBands = [
         { x: 304, y: 49, width: 350, travel: 350, offset: 42, speed: 5, opacity: .32 },
@@ -433,6 +570,37 @@
         ctx.restore();
       }
 
+      function playMusic() {
+        if ((player.health === 0 && deathScreen.hidden) || !music.paused || music.ended) return;
+        music.play().then(() => {
+          musicUnlockButton.hidden = true;
+        }).catch(error => {
+          if (error.name === 'NotAllowedError') {
+            musicUnlockButton.hidden = false;
+            return;
+          }
+          if (error.name !== 'AbortError') console.warn('Falha ao tocar a música do jogo:', error);
+        });
+      }
+
+      function playDeathMusic() {
+        music.loop = false;
+        music.volume = 1;
+        music.addEventListener('loadedmetadata', () => {
+          music.currentTime = Math.min(6, music.duration || 6);
+          playMusic();
+        }, { once: true });
+        music.src = music.dataset.deathTrack;
+        music.load();
+      }
+
+      function startGame() {
+        if (gameStarted) return;
+        gameStarted = true;
+        startScreen.hidden = true;
+        playMusic();
+      }
+
       function damagePlayer(amount) {
         player.health = Math.max(0, player.health - amount);
         updateBar(healthBar, player.health);
@@ -522,6 +690,10 @@
         leftTriggerHeld = leftTriggerDown;
         rightTriggerHeld = rightTriggerDown;
         dashHeld = dashDown;
+        if (!gameStarted) {
+          if (dashStarted) startGame();
+          return;
+        }
         if (player.health === 0) {
           if (dashStarted && !deathScreen.hidden) restartButton.click();
         } else if (dashStarted) {
@@ -542,7 +714,7 @@
         const dt = Math.min(0.04, frame.last ? time - frame.last : 0);
         frame.last = time;
         updateGamepad();
-        if (player.health > 0) {
+        if (gameStarted && player.health > 0) {
           const previousPlayerX = player.x;
           const previousPlayerY = player.y;
           updatePlayer(dt);
@@ -556,9 +728,13 @@
             location.reload();
             return;
           }
-        } else updatePlayer(dt);
-        if (player.health === 0 && player.deathTime >= deathAnimationDuration && deathScreen.hidden) {
+        } else if (gameStarted) updatePlayer(dt);
+        if (gameStarted && player.health === 0 && deathScreen.hidden) {
+          music.volume = Math.max(0, 1 - player.deathTime / deathAnimationDuration);
+        }
+        if (gameStarted && player.health === 0 && player.deathTime >= deathAnimationDuration && deathScreen.hidden) {
           deathScreen.hidden = false;
+          playDeathMusic();
           restartButton.focus({ preventScroll: true });
         }
         ctx.save();
@@ -587,8 +763,21 @@
       }
 
       window.addEventListener('resize', resize);
+      startButton.addEventListener('click', startGame);
+      musicUnlockButton.addEventListener('click', playMusic);
+      window.addEventListener('click', () => {
+        if (gameStarted) playMusic();
+      });
       window.addEventListener('keydown', event => {
         const key = event.key.toLowerCase();
+        if (!gameStarted) {
+          if (key === ' ') {
+            event.preventDefault();
+            if (!event.repeat) startGame();
+          }
+          return;
+        }
+        playMusic();
         handleDebugCommand(event, key);
         if (player.health === 0) return;
         if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key)) event.preventDefault();
@@ -614,6 +803,7 @@
       restartButton.addEventListener('click', () => location.reload());
       image.addEventListener('load', resize);
       resize();
+      startButton.focus({ preventScroll: true });
       requestAnimationFrame(frame);
     })();
   </script>

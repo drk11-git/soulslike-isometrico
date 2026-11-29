@@ -8,6 +8,8 @@ const APP_FILES = [
   'index.html',
   'manifest.webmanifest',
   'version.js',
+  'audio/graves-under-the-pale-moon.m4a',
+  'audio/empty-throne.m4a',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'personagem/atlas.js',
@@ -24,6 +26,29 @@ const APP_FILES = [
   'roman_antique/RomanAntique-Italic.ttf'
 ];
 const appURLs = new Set(APP_FILES.map(path => new URL(path, scope).href));
+
+async function serveByteRange(response, range) {
+  const bounds = /^bytes=(\d*)-(\d*)$/i.exec(range);
+  if (!bounds || (!bounds[1] && !bounds[2])) return response;
+
+  const [, first, last] = bounds;
+  const blob = await response.blob();
+  const size = blob.size;
+  const start = first ? Number(first) : Math.max(size - Number(last), 0);
+  const end = first && last ? Math.min(Number(last), size - 1) : size - 1;
+  if (start > end) {
+    return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
+  }
+
+  return new Response(blob.slice(start, end + 1, blob.type), {
+    status: 206,
+    headers: {
+      'Accept-Ranges': 'bytes',
+      'Content-Length': String(end - start + 1),
+      'Content-Range': `bytes ${start}-${end}/${size}`
+    }
+  });
+}
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -54,6 +79,9 @@ self.addEventListener('fetch', event => {
 
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
-    return await cache.match(cacheKey) ?? fetch(request);
+    const response = await cache.match(cacheKey);
+    if (!response) return fetch(request);
+    const range = request.headers.get('Range');
+    return range ? serveByteRange(response, range) : response;
   })());
 });

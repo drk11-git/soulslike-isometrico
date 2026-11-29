@@ -9,7 +9,7 @@ window.createBoss = function ({ ctx, player, insideRoom, damagePlayer, attackCon
   };
   const INITIAL_WAIT_DURATION = 2;
   const ATTACK_DISTANCE = 140;
-  const CHASE_SPEED = playerSpeed * 1.3;
+  const CHASE_SPEED = playerSpeed * 1.4;
   const AURA_GROWTH_DURATION = 1.2;
   const AURA_FADE_DURATION = 2;
   const AURA_DURATION = AURA_GROWTH_DURATION + AURA_FADE_DURATION;
@@ -117,6 +117,13 @@ window.createBoss = function ({ ctx, player, insideRoom, damagePlayer, attackCon
       }
     } else if (enemy.state === 'recovery') {
       enemy.stateTime += dt;
+      if (distance > ATTACK_DISTANCE) {
+        const step = Math.min(distance - ATTACK_DISTANCE, CHASE_SPEED * dt);
+        const nextX = enemy.x + dx / distance * step;
+        const nextY = enemy.y + dy / distance * step;
+        if (insideRoom(nextX, enemy.y)) enemy.x = nextX;
+        if (insideRoom(enemy.x, nextY)) enemy.y = nextY;
+      }
       if (enemy.stateTime >= RECOVERY_DURATION) {
         enemy.state = 'chase';
         enemy.stateTime = 0;
