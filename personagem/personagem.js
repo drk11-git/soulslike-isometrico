@@ -109,6 +109,7 @@ window.createPlayer = function ({ ctx, keys, insideRoom, spawn, controllerMoveme
   }
 
   function activeAttackProgress() {
+    if (player.health === 0) return null;
     const progress = 1 - player.attacking / ATTACK_DURATION;
     return progress >= 0.18 && progress <= 0.82 ? progress : null;
   }
@@ -133,6 +134,13 @@ window.createPlayer = function ({ ctx, keys, insideRoom, spawn, controllerMoveme
     });
   }
 
+  function traceAttackArea() {
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, ATTACK_RADIUS, -ATTACK_HALF_ANGLE, ATTACK_HALF_ANGLE);
+    ctx.closePath();
+  }
+
   function drawAttackEffect() {
     const progress = activeAttackProgress();
     if (progress === null) return;
@@ -143,13 +151,20 @@ window.createPlayer = function ({ ctx, keys, insideRoom, spawn, controllerMoveme
     ctx.fillStyle = '#e7b76645';
     ctx.strokeStyle = '#f2dca8';
     ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.arc(0, 0, ATTACK_RADIUS, -ATTACK_HALF_ANGLE, ATTACK_HALF_ANGLE);
-    ctx.closePath();
+    traceAttackArea();
     ctx.fill();
     ctx.shadowColor = '#e7b766';
     ctx.shadowBlur = 12;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawAttackHitbox() {
+    if (activeAttackProgress() === null) return;
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.rotate(player.facing);
+    traceAttackArea();
     ctx.stroke();
     ctx.restore();
   }
@@ -184,7 +199,7 @@ window.createPlayer = function ({ ctx, keys, insideRoom, spawn, controllerMoveme
   }
 
   return {
-    player, attack, dash, update, drawPlayer, drawAttackEffect, attackContains, getHitbox,
+    player, attack, dash, update, drawPlayer, drawAttackEffect, drawAttackHitbox, attackContains, getHitbox,
     speed: PLAYER_SPEED, deathAnimationDuration: DEATH_ANIMATION_DURATION
   };
 };

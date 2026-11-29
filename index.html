@@ -207,7 +207,7 @@
 <body>
   <main class="game" aria-label="Protótipo jogável das ruínas">
     <canvas id="scene" aria-label="Sala isométrica. Use WASD ou as setas para mover, Shift para dash e Espaço para atacar."></canvas>
-    <p class="game-version" aria-label="Versão do jogo 0.1.0">v0.1.0</p>
+    <p class="game-version">v0.1.1</p>
     <div class="status">
       <div class="track health-track" role="progressbar" aria-label="Vida do personagem" aria-valuenow="100"><div class="fill health"></div></div>
       <div class="track stamina-track" role="progressbar" aria-label="Estamina do personagem" aria-valuenow="100"><div class="fill stamina"></div></div>
@@ -248,6 +248,9 @@
       const image = new Image();
       image.src = 'capitulos/capitulo-1/mapa/cemetery-arena-map.jpg';
       const keys = new Set();
+      let commandBuffer = '';
+      let lastCommandKeyTime = 0;
+      let showHitboxes = false;
       const controllerMovement = { x: 0, y: 0 };
       const stickDeadZone = .19;
       let gamepadAvailable = typeof window.navigator?.getGamepads === 'function';
@@ -427,15 +430,56 @@
         }
       }
 
-      const { player, attack, dash, update: updatePlayer, drawPlayer, drawAttackEffect, attackContains, getHitbox: getPlayerHitbox, speed, deathAnimationDuration } =
-        window.createPlayer({ ctx, keys, insideRoom, spawn: playerSpawn, controllerMovement });
+      const {
+        player, attack, dash, update: updatePlayer, drawPlayer, drawAttackEffect, drawAttackHitbox,
+        attackContains, getHitbox: getPlayerHitbox, speed, deathAnimationDuration
+      } = window.createPlayer({ ctx, keys, insideRoom, spawn: playerSpawn, controllerMovement });
       let previousStamina = player.stamina;
       let staminaGlow;
-      const { enemy, updateEnemy, drawAura, drawEnemy } =
+      const { enemy, updateEnemy, damageEnemy, drawAura, drawEnemy, getEnemyHitbox, drawAuraHitbox } =
         window.createBoss({
           ctx, player, insideRoom, damagePlayer, attackContains, getPlayerHitbox, playerSpeed: speed,
           spawn: enemySpawn, entrance: enemyEntrance
         });
+
+      function handleDebugCommand(event, key) {
+        if (event.repeat || key === 'shift') return;
+        if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey || !/^[a-z]$/.test(key)) {
+          commandBuffer = '';
+          return;
+        }
+        if (event.timeStamp - lastCommandKeyTime > 1500) commandBuffer = '';
+        lastCommandKeyTime = event.timeStamp;
+        commandBuffer = (commandBuffer + key).slice(-5);
+        const command = commandBuffer.match(/(death|win|hit)$/)?.[0];
+        if (!command) return;
+        commandBuffer = '';
+
+        if (command === 'hit') showHitboxes = !showHitboxes;
+        else if (player.health > 0) {
+          if (command === 'death') damagePlayer(player.health);
+          if (command === 'win') damageEnemy(enemy.health);
+        }
+      }
+
+      function drawHitbox({ left, top, right, bottom }, color) {
+        ctx.strokeStyle = color;
+        ctx.strokeRect(left, top, right - left, bottom - top);
+      }
+
+      function drawHitboxes() {
+        ctx.save();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ff7891';
+        drawAuraHitbox();
+        if (player.health > 0) {
+          drawHitbox(getPlayerHitbox(), '#58e5ff');
+          ctx.strokeStyle = '#ffda72';
+          drawAttackHitbox();
+        }
+        if (!enemy.defeated) drawHitbox(getEnemyHitbox(), '#ff7891');
+        ctx.restore();
+      }
 
       function updateGamepad() {
         if (!gamepadAvailable) return;
@@ -516,6 +560,7 @@
         drawAttackEffect();
         if (player.y < enemy.y) { drawPlayer(); drawEnemy(time); }
         else { drawEnemy(time); drawPlayer(); }
+        if (showHitboxes) drawHitboxes();
         ctx.restore();
         updateBar(staminaBar, player.stamina);
         if (player.stamina < previousStamina) {
@@ -532,15 +577,19 @@
 
       window.addEventListener('resize', resize);
       window.addEventListener('keydown', event => {
-        if (player.health === 0) return;
         const key = event.key.toLowerCase();
+        handleDebugCommand(event, key);
+        if (player.health === 0) return;
         if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(key)) event.preventDefault();
         keys.add(key);
         if (!event.repeat && key === ' ') attack();
         if (!event.repeat && key === 'shift') dash();
       });
       window.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
-      window.addEventListener('blur', () => keys.clear());
+      window.addEventListener('blur', () => {
+        keys.clear();
+        commandBuffer = '';
+      });
       canvas.addEventListener('pointerdown', event => {
         if (player.health === 0 || player.attacking > 0 || player.dashing > 0) return;
         const rect = canvas.getBoundingClientRect();

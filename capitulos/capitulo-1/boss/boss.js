@@ -16,6 +16,7 @@ window.createBoss = function ({ ctx, player, insideRoom, damagePlayer, attackCon
   const AURA_MIN_RADIUS = 50;
   const AURA_MAX_RADIUS = 200;
   const AURA_PEAK_RADIUS = Math.max(AURA_MAX_RADIUS, 375 * 1.28 / 2);
+  const AURA_CENTER_OFFSET = 74;
   const AURA_DAMAGE = 35;
   const RECOVERY_DURATION = 0.75;
   const PLAYER_HIT_DAMAGE = 24;
@@ -38,7 +39,7 @@ window.createBoss = function ({ ctx, player, insideRoom, damagePlayer, attackCon
 
   function auraTouchesPlayerHitbox() {
     const hitbox = getPlayerHitbox();
-    const auraCenterY = enemy.y - 74;
+    const auraCenterY = enemy.y - AURA_CENTER_OFFSET;
     const closestX = Math.max(hitbox.left, Math.min(enemy.x, hitbox.right));
     const closestY = Math.max(hitbox.top, Math.min(auraCenterY, hitbox.bottom));
     const nearestAuraDistance = Math.hypot(closestX - enemy.x, closestY - auraCenterY);
@@ -123,6 +124,16 @@ window.createBoss = function ({ ctx, player, insideRoom, damagePlayer, attackCon
     }
   }
 
+  function damageEnemy(amount) {
+    if (enemy.defeated) return;
+    enemy.health = Math.max(0, enemy.health - amount);
+    enemy.hurt = 0.28;
+    if (enemy.health === 0) {
+      enemy.defeated = true;
+      enemy.state = 'defeated';
+    }
+  }
+
   function updateEnemy(dt) {
     if (enemy.defeated) return;
     enemy.hurt = Math.max(0, enemy.hurt - dt);
@@ -130,12 +141,14 @@ window.createBoss = function ({ ctx, player, insideRoom, damagePlayer, attackCon
     if (player.health === 0) return;
     if (lastAttackHit === player.attackId || !attackContains(enemy.x, enemy.y, getEnemyHitbox())) return;
     lastAttackHit = player.attackId;
-    enemy.health = Math.max(0, enemy.health - PLAYER_HIT_DAMAGE);
-    enemy.hurt = 0.28;
-    if (enemy.health === 0) {
-      enemy.defeated = true;
-      enemy.state = 'defeated';
-    }
+    damageEnemy(PLAYER_HIT_DAMAGE);
+  }
+
+  function drawAuraHitbox() {
+    if (enemy.state !== 'aura') return;
+    ctx.beginPath();
+    ctx.arc(enemy.x, enemy.y - AURA_CENTER_OFFSET, AURA_PEAK_RADIUS, 0, Math.PI * 2);
+    ctx.stroke();
   }
 
   function drawAura(time) {
@@ -154,7 +167,7 @@ window.createBoss = function ({ ctx, player, insideRoom, damagePlayer, attackCon
       alpha = 1 - fade;
     }
     const size = 375 * scale;
-    const centerY = enemy.y - 74;
+    const centerY = enemy.y - AURA_CENTER_OFFSET;
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.drawImage(enemyImage, 256 + frameIndex * 256, 512, 256, 256,
@@ -184,5 +197,5 @@ window.createBoss = function ({ ctx, player, insideRoom, damagePlayer, attackCon
     ctx.restore();
   }
 
-  return { enemy, updateEnemy, drawAura, drawEnemy };
+  return { enemy, updateEnemy, damageEnemy, drawAura, drawEnemy, getEnemyHitbox, drawAuraHitbox };
 };
