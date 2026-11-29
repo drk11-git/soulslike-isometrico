@@ -19,7 +19,8 @@ window.createBoss = function ({ ctx, player, insideRoom, damagePlayer, attackCon
   let lastAttackHit = 0;
 
   function directionIndex(angle) {
-    return ((Math.round((angle - Math.PI / 2) / (Math.PI / 4)) % 8) + 8) % 8;
+    const direction = ((Math.round((angle - Math.PI / 2) / (Math.PI / 4)) % 8) + 8) % 8;
+    return (8 - direction) % 8;
   }
 
   function getEnemyHitbox() {
