@@ -416,6 +416,15 @@
       let dashHeld = false;
       let gameStarted = false;
       let gameWon = false;
+      if ('serviceWorker' in navigator) {
+        const hadController = Boolean(navigator.serviceWorker.controller);
+        let reloadingForUpdate = false;
+        navigator.serviceWorker.addEventListener('controllerchange', () => {
+          if (!hadController || gameStarted || reloadingForUpdate) return;
+          reloadingForUpdate = true;
+          location.reload();
+        });
+      }
       let victoryMusicFadeStartedAt = null;
       const VICTORY_MUSIC_FADE_DURATION = 0.75;
       const VICTORY_MUSIC_TARGET_VOLUME = 0.2;

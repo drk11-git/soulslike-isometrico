@@ -61,6 +61,7 @@ self.addEventListener('install', event => {
     }
     const cache = await caches.open(cacheName);
     await cache.addAll([...appURLs].map(url => new Request(url, { cache: 'reload' })));
+    await self.skipWaiting();
   })());
 });
 
