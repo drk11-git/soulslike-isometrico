@@ -27,6 +27,7 @@
     }
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px; }
     .game { position: relative; width: min(calc(100vw - 40px), calc((100vh - 40px) * 16 / 9)); aspect-ratio: 16 / 9; overflow: hidden; background: #171633; border: 1px solid #414064; box-shadow: 0 24px 80px #05050f99; }
+    .game:fullscreen { width: 100vw; height: 100vh; height: 100dvh; aspect-ratio: auto; border: 0; box-shadow: none; }
     canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
     .status, .boss-health, .gate-instruction { position: absolute; z-index: 1; pointer-events: none; }
     .status {
@@ -169,6 +170,17 @@
     }
     .start-button:hover { background: #302832; }
     .start-button:focus-visible { outline: 2px solid #e9d6c2; outline-offset: 4px; }
+    .fullscreen-button {
+      padding: .45em 1.2em;
+      border: 1px solid #8e8484;
+      background: #08070be8;
+      color: #e7dfd7;
+      font: 400 clamp(13px, 1.6vw, 17px) "Roman Antique", Georgia, serif;
+      letter-spacing: .08em;
+      cursor: pointer;
+    }
+    .fullscreen-button:hover { background: #2c252f; }
+    .fullscreen-button:focus-visible { outline: 2px solid #d4c5bd; outline-offset: 3px; }
     .start-hint { margin: -6px 0 0; color: #b9b0ab; font: clamp(11px, 1.3vw, 14px)/1.4 "Roman Antique", Georgia, serif; text-shadow: 0 2px 8px #000; }
     .music-unlock {
       position: absolute;
@@ -343,6 +355,7 @@
           </section>
         </div>
         <button id="start-game" class="start-button" type="button">Iniciar</button>
+        <button id="fullscreen-game" class="fullscreen-button" type="button">Tela cheia</button>
         <p class="start-hint">Pressione Espaço ou A (Xbox) / ✕ (PlayStation)</p>
       </div>
     </section>
@@ -398,6 +411,8 @@
       const restartButton = document.querySelector('#restart-game');
       const startScreen = document.querySelector('#start-screen');
       const startButton = document.querySelector('#start-game');
+      const fullscreenButton = document.querySelector('#fullscreen-game');
+      const gameElement = document.querySelector('.game');
       const musicUnlockButton = document.querySelector('#music-unlock');
       const music = document.querySelector('#game-music');
       const victorySound = document.querySelector('#victory-sound');
@@ -844,6 +859,13 @@
       }
 
       window.addEventListener('resize', resize);
+      fullscreenButton.addEventListener('click', () => {
+        if (!document.fullscreenElement && gameElement.requestFullscreen) {
+          gameElement.requestFullscreen().catch(error => {
+            console.warn('Falha ao ativar tela cheia:', error);
+          });
+        }
+      });
       startButton.addEventListener('click', startGame);
       musicUnlockButton.addEventListener('click', playMusic);
       window.addEventListener('click', () => {
